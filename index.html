@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ColorForge — 颜色转换与调色板</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0d1117;--surface:#161b22;--border:#30363d;--text:#c9d1d9;--text2:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--yellow:#d29922}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.privacy-badge{position:fixed;top:12px;right:12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;color:var(--green);z-index:100;display:flex;align-items:center;gap:4px}
+.privacy-badge::before{content:'🔒'}
+header{padding:20px 24px 8px;text-align:center}
+header h1{font-size:24px;font-weight:700;margin-bottom:4px}
+header p{color:var(--text2);font-size:13px}
+.container{max-width:1100px;margin:0 auto;padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.full{grid-column:1/-1}
+.section{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.section-title{padding:10px 14px;font-size:13px;font-weight:600;color:var(--accent);border-bottom:1px solid var(--border)}
+.section-body{padding:14px}
+.color-input-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.color-input-row label{font-size:12px;color:var(--text2);min-width:40px}
+.color-input-row input[type="text"]{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-family:monospace;font-size:13px;width:100px;outline:none}
+.color-input-row input[type="text"]:focus{border-color:var(--accent)}
+input[type="color"]{width:48px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;padding:2px}
+.color-preview{width:100%;height:80px;border-radius:8px;border:1px solid var(--border);margin-top:12px}
+.conversion-grid{display:grid;grid-template-columns:60px 1fr 40px;gap:6px;align-items:center}
+.conversion-grid label{font-size:12px;color:var(--text2)}
+.conversion-grid input{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-family:monospace;font-size:12px;outline:none;width:100%}
+.conversion-grid button{background:none;border:1px solid var(--border);border-radius:4px;color:var(--text2);cursor:pointer;font-size:11px;padding:4px}
+.conversion-grid button:hover{border-color:var(--accent);color:var(--accent)}
+.harmony-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.harmony-swatch{flex:1;min-width:60px;height:50px;border-radius:6px;border:1px solid var(--border);display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:10px;font-family:monospace;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8);cursor:pointer;transition:.2s}
+.harmony-swatch:hover{transform:scale(1.05)}
+.contrast-box{padding:16px;border-radius:8px;text-align:center;font-size:18px;font-weight:600;margin:8px 0}
+.contrast-result{display:flex;gap:12px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.badge{padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.pass{background:var(--green);color:#000}.fail{background:var(--red);color:#fff}
+.palette-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.palette-swatch{width:60px;height:60px;border-radius:6px;border:1px solid var(--border);display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;font-size:9px;font-family:monospace;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8);cursor:pointer}
+.palette-swatch:hover{transform:scale(1.08)}
+.grad-preview{height:60px;border-radius:8px;border:1px solid var(--border);margin-top:8px}
+.slider-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.slider-row label{font-size:11px;color:var(--text2);min-width:25px}
+.slider-row input[type="range"]{flex:1;accent-color:var(--accent)}
+.slider-row span{font-size:11px;font-family:monospace;min-width:30px}
+select{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-size:12px;outline:none}
+button.primary{background:var(--accent);border:none;color:#fff;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:12px}
+button.primary:hover{opacity:.85}
+button.secondary{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px}
+button.secondary:hover{border-color:var(--accent)}
+.saved-colors{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.saved-swatch{width:28px;height:28px;border-radius:4px;border:1px solid var(--border);cursor:pointer}
+.saved-swatch:hover{transform:scale(1.15)}
+footer{text-align:center;padding:12px;font-size:11px;color:var(--text2);border-top:1px solid var(--border);margin-top:16px}
+@media(max-width:768px){.container{grid-template-columns:1fr}}</style>
+</head>
+<body>
+<div class="privacy-badge">零网络请求 · 数据不离开浏览器</div>
+<header><h1>🎨 ColorForge</h1><p>颜色转换 · 色彩和谐 · 对比度检查 · 调色板</p></header>
+<div class="container">
+<div class="section">
+<div class="section-title">🎯 颜色选择器</div>
+<div class="section-body">
+<div class="color-input-row">
+<input type="color" id="colorPicker" value="#58a6ff">
+<input type="text" id="hexInput" value="#58a6ff" placeholder="#HEX">
+<button class="secondary" onclick="randomColor()">🎲 随机</button>
+<button class="secondary" onclick="saveColor()">💾 保存</button>
+</div>
+<div class="color-preview" id="colorPreview"></div>
+<div class="saved-colors" id="savedColors"></div>
+</div>
+</div>
+<div class="section">
+<div class="section-title">🔄 格式转换</div>
+<div class="section-body">
+<div class="conversion-grid">
+<label>HEX</label><input type="text" id="convHex" readonly><button onclick="copyVal('convHex')">📋</button>
+<label>RGB</label><input type="text" id="convRgb" readonly><button onclick="copyVal('convRgb')">📋</button>
+<label>HSL</label><input type="text" id="convHsl" readonly><button onclick="copyVal('convHsl')">📋</button>
+<label>CMYK</label><input type="text" id="convCmyk" readonly><button onclick="copyVal('convCmyk')">📋</button>
+<label>HSV</label><input type="text" id="convHsv" readonly><button onclick="copyVal('convHsv')">📋</button>
+<label>CSS</label><input type="text" id="convCss" readonly><button onclick="copyVal('convCss')">📋</button>
+</div>
+</div>
+</div>
+<div class="section">
+<div class="section-title">🎛️ HSL 微调</div>
+<div class="section-body">
+<div class="slider-row"><label>H</label><input type="range" id="sliderH" min="0" max="360" value="210"><span id="valH">210°</span></div>
+<div class="slider-row"><label>S</label><input type="range" id="sliderS" min="0" max="100" value="100"><span id="valS">100%</span></div>
+<div class="slider-row"><label>L</label><input type="range" id="sliderL" min="0" max="100" value="67"><span id="valL">67%</span></div>
+</div>
+</div>
+<div class="section">
+<div class="section-title">🌈 色彩和谐</div>
+<div class="section-body">
+<select id="harmonyType" onchange="updateHarmony()">
+<option value="complementary">互补色</option>
+<option value="analogous">类似色</option>
+<option value="triadic">三色组</option>
+<option value="split">分裂互补</option>
+<option value="tetradic">四色组</option>
+<option value="monochrome">单色系列</option>
+</select>
+<div class="harmony-row" id="harmonyRow"></div>
+</div>
+</div>
+<div class="section">
+<div class="section-title">♿ WCAG 对比度检查</div>
+<div class="section-body">
+<div class="color-input-row">
+<label>前景</label><input type="color" id="fgColor" value="#ffffff">
+<input type="text" id="fgHex" value="#ffffff">
+<label>背景</label><input type="color" id="bgColor" value="#58a6ff">
+<input type="text" id="bgHex" value="#58a6ff">
+<button class="secondary" onclick="swapColors()">⇄</button>
+</div>
+<div class="contrast-box" id="contrastBox">示例文本 Sample Text</div>
+<div class="contrast-result" id="contrastResult"></div>
+</div>
+</div>
+<div class="section">
+<div class="section-title">🎨 调色板生成</div>
+<div class="section-body">
+<select id="paletteType" onchange="updatePalette()">
+<option value="shades">明度渐变</option>
+<option value="tints">混白渐变</option>
+<option value="tones">混灰渐变</option>
+<option value="rainbow">彩虹系列</option>
+<option value="warm">暖色系</option>
+<option value="cool">冷色系</option>
+</select>
+<button class="secondary" onclick="updatePalette()" style="margin-left:8px">刷新</button>
+<div class="palette-row" id="paletteRow"></div>
+</div>
+</div>
+<div class="section full">
+<div class="section-title">🌅 渐变预览</div>
+<div class="section-body">
+<div class="color-input-row" style="margin-bottom:8px">
+<label>起始</label><input type="color" id="gradStart" value="#58a6ff">
+<label>结束</label><input type="color" id="gradEnd" value="#3fb950">
+<select id="gradType" onchange="updateGradient()"><option value="linear">线性</option><option value="radial">径向</option><option value="conic">锥形</option></select>
+<button class="secondary" onclick="copyGradient()">📋 复制 CSS</button>
+</div>
+<div class="grad-preview" id="gradPreview"></div>
+</div>
+</div>
+</div>
+<footer>ColorForge — 颜色转换与调色板工具 · 数据不离开浏览器 · 零网络请求</footer>
+<script>
+let savedColors=JSON.parse(localStorage.getItem('cf_saved')||'[]');
+function hexToRgb(h){h=h.replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];const n=parseInt(h,16);return{r:(n>>16)&255,g:(n>>8)&255,b:n&255}}
+function rgbToHex(r,g,b){return'#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function rgbToHsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h,s,l=(mx+mn)/2;if(mx===mn){h=s=0}else{const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);switch(mx){case r:h=((g-b)/d+(g<b?6:0))/6;break;case g:h=((b-r)/d+2)/6;break;case b:h=((r-g)/d+4)/6;break}}return{h:Math.round(h*360),s:Math.round(s*100),l:Math.round(l*100)}}
+function hslToRgb(h,s,l){h/=360;s/=100;l/=100;if(s===0){const v=Math.round(l*255);return{r:v,g:v,b:v}}const hue2rgb=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p};const q=l<.5?l*(1+s):l+s-l*s;const p=2*l-q;return{r:Math.round(hue2rgb(p,q,h+1/3)*255),g:Math.round(hue2rgb(p,q,h)*255),b:Math.round(hue2rgb(p,q,h-1/3)*255)}}
+function rgbToCmyk(r,g,b){r/=255;g/=255;b/=255;const k=1-Math.max(r,g,b);if(k===1)return{c:0,m:0,y:0,k:100};return{c:Math.round((1-r-k)/(1-k)*100),m:Math.round((1-g-k)/(1-k)*100),y:Math.round((1-b-k)/(1-k)*100),k:Math.round(k*100)}}
+function rgbToHsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h,s,v=mx;const d=mx-mn;s=mx===0?0:d/mx;if(mx===mn){h=0}else{switch(mx){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;case b:h=(r-g)/d+4;break}h/=6}return{h:Math.round(h*360),s:Math.round(s*100),v:Math.round(v*100)}}
+function luminance(r,g,b){const a=[r,g,b].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return.2126*a[0]+.7152*a[1]+.0722*a[2]}
+function contrastRatio(rgb1,rgb2){const l1=luminance(rgb1.r,rgb1.g,rgb1.b);const l2=luminance(rgb2.r,rgb2.g,rgb2.b);const lighter=Math.max(l1,l2),darker=Math.min(l1,l2);return(lighter+.05)/(darker+.05)}
+function showToast(msg){const t=document.createElement('div');t.textContent=msg;t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;padding:8px 16px;border-radius:6px;font-size:13px;z-index:9999';document.body.appendChild(t);setTimeout(()=>t.remove(),1500)}
+function copyVal(id){const v=document.getElementById(id).value;navigator.clipboard.writeText(v).then(()=>showToast('已复制: '+v))}
+function updateFromHex(hex){if(!/^#[0-9a-f]{6}$/i.test(hex))return;const rgb=hexToRgb(hex);const hsl=rgbToHsl(rgb.r,rgb.g,rgb.b);const cmyk=rgbToCmyk(rgb.r,rgb.g,rgb.b);const hsv=rgbToHsv(rgb.r,rgb.g,rgb.b);
+document.getElementById('colorPicker').value=hex;document.getElementById('hexInput').value=hex;
+document.getElementById('convHex').value=hex;document.getElementById('convRgb').value=`rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+document.getElementById('convHsl').value=`hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`;document.getElementById('convCmyk').value=`cmyk(${cmyk.c}%, ${cmyk.m}%, ${cmyk.y}%, ${cmyk.k}%)`;
+document.getElementById('convHsv').value=`hsv(${hsv.h}, ${hsv.s}%, ${hsv.v}%)`;
+document.getElementById('convCss').value=`color(srgb ${rgb.r/255} ${rgb.g/255} ${rgb.b/255})`;
+document.getElementById('colorPreview').style.background=hex;
+document.getElementById('sliderH').value=hsl.h;document.getElementById('sliderS').value=hsl.s;document.getElementById('sliderL').value=hsl.l;
+document.getElementById('valH').textContent=hsl.h+'°';document.getElementById('valS').textContent=hsl.s+'%';document.getElementById('valL').textContent=hsl.l+'%';
+updateHarmony();updatePalette();updateContrast();updateGradient()}
+function updateFromHsl(){const h=+document.getElementById('sliderH').value,s=+document.getElementById('sliderS').value,l=+document.getElementById('sliderL').value;
+document.getElementById('valH').textContent=h+'°';document.getElementById('valS').textContent=s+'%';document.getElementById('valL').textContent=l+'%';
+const rgb=hslToRgb(h,s,l);updateFromHex(rgbToHex(rgb.r,rgb.g,rgb.b))}
+function updateHarmony(){const h=+document.getElementById('sliderH').value,s=+document.getElementById('sliderS').value,l=+document.getElementById('sliderL').value;const type=document.getElementById('harmonyType').value;
+let colors=[];switch(type){case'complementary':colors=[{h:h,s,l},{h:(h+180)%360,s,l}];break;case'analogous':colors=[{h:(h-30+360)%360,s,l},{h,s,l},{h:(h+30)%360,s,l}];break;case'triadic':colors=[{h,s,l},{h:(h+120)%360,s,l},{h:(h+240)%360,s,l}];break;case'split':colors=[{h,s,l},{h:(h+150)%360,s,l},{h:(h+210)%360,s,l}];break;case'tetradic':colors=[{h,s,l},{h:(h+90)%360,s,l},{h:(h+180)%360,s,l},{h:(h+270)%360,s,l}];break;case'monochrome':colors=[{h,s,l:Math.max(l-30,5)},{h,s,l:Math.max(l-15,10)},{h,s,l},{h,s,l:Math.min(l+15,90)},{h,s,l:Math.min(l+30,95)}];break}
+const row=document.getElementById('harmonyRow');row.innerHTML=colors.map(c=>{const rgb=hslToRgb(c.h,c.s,c.l);const hex=rgbToHex(rgb.r,rgb.g,rgb.b);return`<div class="harmony-swatch" style="background:${hex}" onclick="updateFromHex('${hex}')" title="${hex}">${hex}</div>`}).join('')}
+function updateContrast(){const fg=document.getElementById('fgHex').value;const bg=document.getElementById('bgHex').value;if(!/^#[0-9a-f]{6}$/i.test(fg)||!/^#[0-9a-f]{6}$/i.test(bg))return;
+const fgRgb=hexToRgb(fg),bgRgb=hexToRgb(bg);const ratio=contrastRatio(fgRgb,bgRgb);const box=document.getElementById('contrastBox');box.style.background=bg;box.style.color=fg;
+const el=document.getElementById('contrastResult');const aa=ratio>=4.5,aaa=ratio>=7,aaLg=ratio>=3,aaaLg=ratio>=4.5;
+el.innerHTML=`<span style="font-size:16px;font-weight:700">${ratio.toFixed(2)}:1</span><span class="badge ${aa?'pass':'fail'}">AA ${aa?'✓':'✗'}</span><span class="badge ${aaa?'pass':'fail'}">AAA ${aaa?'✓':'✗'}</span><span class="badge ${aaLg?'pass':'fail'}">AA大字 ${aaLg?'✓':'✗'}</span><span class="badge ${aaaLg?'pass':'fail'}">AAA大字 ${aaaLg?'✓':'✗'}</span>`}
+function updatePalette(){const h=+document.getElementById('sliderH').value,s=+document.getElementById('sliderS').value,l=+document.getElementById('sliderL').value;const type=document.getElementById('paletteType').value;let colors=[];
+switch(type){case'shades':for(let i=10;i<=90;i+=10)colors.push({h,s,l:i});break;case'tints':for(let i=10;i<=90;i+=10)colors.push({h,s:s*(1-i/100),l:l+(100-l)*(i/100)});break;case'tones':for(let i=10;i<=90;i+=10)colors.push({h,s:s*(1-i/200),l:l});break;case'rainbow':for(let i=0;i<9;i++)colors.push({h:(h+i*40)%360,s,l});break;case'warm':for(let i=0;i<9;i++)colors.push({h:(360+i*10)%360,s,l});break;case'cool':for(let i=0;i<9;i++)colors.push({h:(180+i*15)%360,s,l});break}
+const row=document.getElementById('paletteRow');row.innerHTML=colors.map(c=>{const rgb=hslToRgb(c.h,c.s,c.l);const hex=rgbToHex(rgb.r,rgb.g,rgb.b);return`<div class="palette-swatch" style="background:${hex}" onclick="updateFromHex('${hex}')" title="${hex}">${hex}</div>`}).join('')}
+function updateGradient(){const s=document.getElementById('gradStart').value,e=document.getElementById('gradEnd').value,type=document.getElementById('gradType').value;let css;
+switch(type){case'linear':css=`linear-gradient(90deg, ${s}, ${e})`;break;case'radial':css=`radial-gradient(circle, ${s}, ${e})`;break;case'conic':css=`conic-gradient(${s}, ${e}, ${s})`;break}
+document.getElementById('gradPreview').style.background=css}
+function copyGradient(){const s=document.getElementById('gradStart').value,e=document.getElementById('gradEnd').value,type=document.getElementById('gradType').value;let css;switch(type){case'linear':css=`background: linear-gradient(90deg, ${s}, ${e});`;break;case'radial':css=`background: radial-gradient(circle, ${s}, ${e});`;break;case'conic':css=`background: conic-gradient(${s}, ${e}, ${s});`;break}navigator.clipboard.writeText(css).then(()=>showToast('已复制渐变 CSS'))}
+function swapColors(){const fg=document.getElementById('fgHex').value,bg=document.getElementById('bgHex').value;document.getElementById('fgHex').value=bg;document.getElementById('fgColor').value=bg;document.getElementById('bgHex').value=fg;document.getElementById('bgColor').value=fg;updateContrast()}
+function randomColor(){updateFromHex('#'+Math.floor(Math.random()*16777215).toString(16).padStart(6,'0'))}
+function saveColor(){const hex=document.getElementById('hexInput').value;if(savedColors.includes(hex))return;savedColors.push(hex);if(savedColors.length>20)savedColors.shift();localStorage.setItem('cf_saved',JSON.stringify(savedColors));renderSaved()}
+function renderSaved(){document.getElementById('savedColors').innerHTML=savedColors.map(c=>`<div class="saved-swatch" style="background:${c}" onclick="updateFromHex('${c}')" title="${c}"></div>`).join('')}
+document.getElementById('colorPicker').addEventListener('input',e=>updateFromHex(e.target.value));
+document.getElementById('hexInput').addEventListener('change',e=>{let v=e.target.value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9a-f]{3,6}$/i.test(v)){if(v.length===4)v='#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3];updateFromHex(v)}});
+['sliderH','sliderS','sliderL'].forEach(id=>document.getElementById(id).addEventListener('input',updateFromHsl));
+['fgColor','bgColor'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{const hex=e.target.value;const hexId=id.replace('Color','Hex');document.getElementById(hexId).value=hex;updateContrast()}));
+['fgHex','bgHex'].forEach(id=>document.getElementById(id).addEventListener('change',e=>{let v=e.target.value.trim();if(!v.startsWith('#'))v='#'+v;if(/^#[0-9a-f]{6}$/i.test(v)){document.getElementById(id.replace('Hex','Color')).value=v;updateContrast()}}));
+['gradStart','gradEnd'].forEach(id=>document.getElementById(id).addEventListener('input',updateGradient));
+renderSaved();updateFromHex('#58a6ff');
+</script>
+</body>
+</html>
